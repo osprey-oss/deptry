@@ -149,7 +149,20 @@ impl<'a> Visitor<'a> for ImportVisitor {
             Stmt::ImportFrom(import_from_stmt) => self.handle_import_from(import_from_stmt),
             Stmt::Expr(expr_stmt) => self.handle_expr(expr_stmt),
             Stmt::If(if_stmt) if is_guarded_by_type_checking(if_stmt, &self.typing_aliases) => {
-                // Avoid parsing imports that are only evaluated by type checkers.
+                // Avoid parsing imports that are only evaluated by type checkers,
+                // but `elif`/`else` branches are evaluated at runtime, so visit
+                // those. An `elif TYPE_CHECKING:` branch is never evaluated at
+                // runtime either, so skip it as well.
+                for clause in &if_stmt.elif_else_clauses {
+                    if let Some(test) = &clause.test
+                        && is_type_checking_expr(test, &self.typing_aliases)
+                    {
+                        continue;
+                    }
+                    for stmt in &clause.body {
+                        self.visit_stmt(stmt);
+                    }
+                }
             }
             _ => walk_stmt(self, stmt), // Delegate other statements to walk_stmt
         }
@@ -168,7 +181,12 @@ fn get_top_level_module_name(module_name: &str) -> String {
 
 /// Checks if we are in a block guarded by `typing.TYPE_CHECKING` or an alias thereof.
 fn is_guarded_by_type_checking(if_stmt: &StmtIf, typing_aliases: &HashSet<String>) -> bool {
-    match &if_stmt.test.as_ref() {
+    is_type_checking_expr(if_stmt.test.as_ref(), typing_aliases)
+}
+
+/// Checks if an expression is `typing.TYPE_CHECKING` or an alias thereof.
+fn is_type_checking_expr(expr: &Expr, typing_aliases: &HashSet<String>) -> bool {
+    match expr {
         Expr::Attribute(ExprAttribute { value, attr, .. }) => {
             if let Expr::Name(ExprName { id, .. }) = value.as_ref()
                 && typing_aliases.contains(id.as_str())
