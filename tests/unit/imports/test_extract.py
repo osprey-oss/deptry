@@ -55,6 +55,41 @@ def test_import_parser_py() -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("file_content", "expected"),
+    [
+        (
+            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    import yaml\nelse:\n    import requests\n",
+            {"requests": [(6, 12)], "typing": [(1, 1)]},
+        ),
+        (
+            "import os\n"
+            "from typing import TYPE_CHECKING\n"
+            "\n"
+            "if TYPE_CHECKING:\n"
+            "    import yaml\n"
+            "elif os.environ.get('DEBUG'):\n"
+            "    import requests\n"
+            "else:\n"
+            "    import httpx\n",
+            {"httpx": [(9, 12)], "os": [(1, 8)], "requests": [(7, 12)], "typing": [(2, 1)]},
+        ),
+    ],
+)
+def test_import_parser_type_checking_else_branches(
+    file_content: str, expected: dict[str, list[tuple[int, int]]], tmp_path: Path
+) -> None:
+    file_path = Path("module.py")
+
+    with run_within_dir(tmp_path):
+        file_path.write_text(file_content)
+
+        assert get_imported_modules_from_list_of_files([file_path]) == {
+            module: [Location(file_path, line, column) for line, column in locations]
+            for module, locations in expected.items()
+        }
+
+
 def test_import_parser_ipynb() -> None:
     notebook_path = Path("tests/fixtures/some_imports.ipynb")
 
