@@ -109,3 +109,22 @@ Before you submit a pull request, ensure that it meets the following guidelines:
 
 1. If the pull request adds a functionality or fixes a bug, the pull request should include tests.
 2. If the pull request adds a functionality, the documentation in `docs` directory should probably be updated.
+
+## AI-assisted contributions
+
+We welcome contributions made with the help of AI tools such as coding assistants and agents, under the following
+conditions:
+
+1. **You are responsible for your contribution.** You must review, understand and be able to explain every change in
+   your pull request, and respond to review comments yourself. "The AI wrote it" is not an answer to a review question.
+2. **Disclose AI usage.** If AI tools generated a meaningful part of your code, tests or documentation, mention it in
+   the pull request description, including which tool you used.
+3. **No autonomous agents.** Pull requests, issues and comments must be submitted by a human. We do not accept
+   contributions opened by fully autonomous agents.
+4. **Keep it focused.** Large, unsolicited or low-effort generated pull requests and issues may be closed without
+   review. If you plan a substantial change, open an issue first to discuss it.
+5. **Quality bar is unchanged.** AI-assisted contributions must meet the same standards as any other contribution:
+   tests, documentation, passing CI and a clear description.
+
+The repository contains an [`AGENTS.md`](https://github.com/osprey-oss/deptry/blob/main/AGENTS.md) file with
+project-specific instructions for coding agents. Most agents pick it up automatically.
