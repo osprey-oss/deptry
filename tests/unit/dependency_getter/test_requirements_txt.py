@@ -182,23 +182,13 @@ def test_dev_multiple_with_arguments(tmp_path: Path) -> None:
         assert dev_dependencies[1].name == "bar"
 
 
-@pytest.mark.parametrize(
-    "encoding",
-    [
-        pytest.param("utf-16", id="utf-16 with BOM"),
-        pytest.param("utf-16-le", id="utf-16-le with BOM"),
-        pytest.param("utf-16-be", id="utf-16-be with BOM"),
-        pytest.param("utf-8-sig", id="utf-8 with BOM"),
-        pytest.param("utf-32", id="utf-32 with BOM"),
-    ],
-)
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"])
 def test_parse_requirements_files_with_bom(tmp_path: Path, encoding: str) -> None:
-    content = "click==8.1.3\ncolorama==0.4.5\n"
-    # Codecs with an explicit endianness do not write a BOM, so add one manually.
-    bom = "\ufeff" if encoding in {"utf-16-le", "utf-16-be"} else ""
+    # None of these codecs write a BOM, so add it explicitly.
+    content = "\ufeffclick==8.1.3\ncolorama==0.4.5\n"
 
     with run_within_dir(tmp_path):
-        Path("requirements.txt").write_bytes((bom + content).encode(encoding))
+        Path("requirements.txt").write_bytes(content.encode(encoding))
 
         dependencies_extract = RequirementsTxtDependencyGetter(Path("pyproject.toml")).get()
         dependencies = dependencies_extract.dependencies

@@ -85,15 +85,16 @@ def get_dependencies_from_requirements_file(
 
 def _detect_bom_encoding(file_path: Path) -> str | None:
     """
-    Detect the encoding of a file from its byte order mark (BOM), similarly to what pip does, so that requirements files
-    saved as UTF-16 or UTF-8 with BOM (which some editors on Windows do by default) can be parsed. Return `None` if no
-    BOM is found, to fall back on the default encoding.
+    Return the encoding indicated by the byte order mark (BOM) of a file, or `None` if it has no BOM.
+
+    Similar to what pip does: https://github.com/pypa/pip/blob/26.3.1/src/pip/_internal/req/req_file.py#L596-L622
     """
     with file_path.open("rb") as file:
         head = file.read(4)
 
     if head.startswith(codecs.BOM_UTF8):
         return "utf-8-sig"
+    # UTF-32 must be checked before UTF-16, since the UTF-32 LE BOM starts with the UTF-16 LE BOM.
     if head.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
         return "utf-32"
     if head.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
