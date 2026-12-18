@@ -83,6 +83,17 @@ def get_dependencies_from_requirements_file(
     return dependencies
 
 
+# Order is important: the UTF-32 LE BOM starts with the UTF-16 LE BOM, so UTF-32 must be checked before UTF-16.
+# The encodings are the variants that strip the BOM when decoding.
+_BOM_ENCODINGS = (
+    (codecs.BOM_UTF8, "utf-8-sig"),
+    (codecs.BOM_UTF32_LE, "utf-32"),
+    (codecs.BOM_UTF32_BE, "utf-32"),
+    (codecs.BOM_UTF16_LE, "utf-16"),
+    (codecs.BOM_UTF16_BE, "utf-16"),
+)
+
+
 def _detect_bom_encoding(file_path: Path) -> str | None:
     """
     Return the encoding indicated by the byte order mark (BOM) of a file, or `None` if it has no BOM.
@@ -92,13 +103,9 @@ def _detect_bom_encoding(file_path: Path) -> str | None:
     with file_path.open("rb") as file:
         head = file.read(4)
 
-    if head.startswith(codecs.BOM_UTF8):
-        return "utf-8-sig"
-    # UTF-32 must be checked before UTF-16, since the UTF-32 LE BOM starts with the UTF-16 LE BOM.
-    if head.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
-        return "utf-32"
-    if head.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        return "utf-16"
+    for bom, encoding in _BOM_ENCODINGS:
+        if head.startswith(bom):
+            return encoding
     return None
 
 
