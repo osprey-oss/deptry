@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import codecs
 import itertools
 import logging
 import re
@@ -70,7 +71,7 @@ def get_dependencies_from_requirements_file(
     dependencies = []
     requirements_file = Path(file_name)
 
-    with requirements_file.open() as requirements_file_content:
+    with requirements_file.open(encoding=_detect_bom_encoding(requirements_file)) as requirements_file_content:
         for requirement in requirements.parse(requirements_file_content):
             if (
                 dependency := _build_dependency_from_requirement(
@@ -80,6 +81,24 @@ def get_dependencies_from_requirements_file(
                 dependencies.append(dependency)
 
     return dependencies
+
+
+def _detect_bom_encoding(file_path: Path) -> str | None:
+    """
+    Detect the encoding of a file from its byte order mark (BOM), similarly to what pip does, so that requirements files
+    saved as UTF-16 or UTF-8 with BOM (which some editors on Windows do by default) can be parsed. Return `None` if no
+    BOM is found, to fall back on the default encoding.
+    """
+    with file_path.open("rb") as file:
+        head = file.read(4)
+
+    if head.startswith(codecs.BOM_UTF8):
+        return "utf-8-sig"
+    if head.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+        return "utf-32"
+    if head.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return "utf-16"
+    return None
 
 
 def _build_dependency_from_requirement(
