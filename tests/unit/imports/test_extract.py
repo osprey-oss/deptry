@@ -26,6 +26,8 @@ def test_import_parser_py() -> None:
         "foobar": [Location(some_imports_path, 24, 12)],
         "http": [Location(some_imports_path, 55, 1)],
         "httpx": [Location(some_imports_path, 20, 12)],
+        "in_elif_branch": [Location(some_imports_path, 61, 12)],
+        "in_else_branch": [Location(some_imports_path, 63, 12)],
         "importlib": [
             Location(some_imports_path, 6, 1),
             Location(some_imports_path, 7, 1),

@@ -54,3 +54,10 @@ importlib.import_module("polars")
 im("uvicorn")
 import_module("http.server")
 il.import_module("xml.etree.ElementTree")
+
+if TYPE_CHECKING:
+    import only_for_type_checking
+elif x > 1:
+    import in_elif_branch
+else:
+    import in_else_branch
