@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import codecs
 from pathlib import Path
 
 import pytest
@@ -182,13 +183,21 @@ def test_dev_multiple_with_arguments(tmp_path: Path) -> None:
         assert dev_dependencies[1].name == "bar"
 
 
-@pytest.mark.parametrize("encoding", ["utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"])
-def test_parse_requirements_files_with_bom(tmp_path: Path, encoding: str) -> None:
-    # None of these codecs write a BOM, so add it explicitly.
-    content = "\ufeffclick==8.1.3\ncolorama==0.4.5\n"
+@pytest.mark.parametrize(
+    ("bom", "encoding"),
+    [
+        (codecs.BOM_UTF8, "utf-8"),
+        (codecs.BOM_UTF16_LE, "utf-16-le"),
+        (codecs.BOM_UTF16_BE, "utf-16-be"),
+        (codecs.BOM_UTF32_LE, "utf-32-le"),
+        (codecs.BOM_UTF32_BE, "utf-32-be"),
+    ],
+)
+def test_parse_requirements_files_with_bom(tmp_path: Path, bom: bytes, encoding: str) -> None:
+    content = "click==8.1.3\ncolorama==0.4.5\n"
 
     with run_within_dir(tmp_path):
-        Path("requirements.txt").write_bytes(content.encode(encoding))
+        Path("requirements.txt").write_bytes(bom + content.encode(encoding))
 
         dependencies_extract = RequirementsTxtDependencyGetter(Path("pyproject.toml")).get()
         dependencies = dependencies_extract.dependencies
