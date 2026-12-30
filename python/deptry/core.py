@@ -130,10 +130,19 @@ class Core:
 
     def _is_local_module(self, path: Path) -> bool:
         """Guess if a module is a local Python module."""
-        return bool(
-            (path.is_file() and path.name != "__init__.py" and path.suffix == ".py")
-            or (path.is_dir() and self._directory_has_python_files(path))
-        )
+        # A child that is neither a `.py` file nor an identifier-named directory cannot be an
+        # importable module (e.g. `.env`), so skip stat-ing it: on Python <= 3.13 `pathlib`
+        # propagates PermissionError from `stat()` for such children, which must not abort
+        # the scan. Children that still cannot be stat'ed or read are skipped likewise.
+        if path.suffix != ".py" and not path.name.isidentifier():
+            return False
+        try:
+            return bool(
+                (path.is_file() and path.name != "__init__.py" and path.suffix == ".py")
+                or (path.is_dir() and self._directory_has_python_files(path))
+            )
+        except OSError:
+            return False
 
     def _directory_has_python_files(self, path: Path) -> bool:
         """Check if there is any Python file in the current directory. If experimental support for namespace packages
