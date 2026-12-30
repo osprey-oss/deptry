@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -134,6 +135,116 @@ def test__get_local_modules(
             )._get_local_modules()
             == expected
         )
+
+
+def _core_for(root: Path) -> Core:
+    return Core(
+        root=(root,),
+        config=Path("pyproject.toml"),
+        no_ansi=False,
+        per_rule_ignores={},
+        ignore=(),
+        exclude=(),
+        extend_exclude=(),
+        using_default_exclude=True,
+        ignore_notebooks=False,
+        requirements_files=(),
+        requirements_files_dev=(),
+        known_first_party=(),
+        json_output="",
+        package_module_name_map={},
+        optional_dependencies_dev_groups=(),
+        non_dev_dependency_groups=(),
+        using_default_requirements_files=True,
+        experimental_namespace_package=False,
+        github_output=False,
+        github_warning_errors=(),
+        enforce_posix_paths=False,
+    )
+
+
+def test__get_local_modules__skips_child_that_cannot_be_stat_ed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A source child that cannot be stat'ed (e.g. a symlink into an unreadable directory) must be
+    skipped instead of aborting the scan with PermissionError, and names that cannot be modules
+    (`.env`) must not be stat'ed at all."""
+    (tmp_path / "mod.py").write_text("")
+    (tmp_path / ".env").write_text("")
+
+    statted: list[str] = []
+    real_is_file = Path.is_file
+
+    def is_file(self: Path) -> bool:
+        statted.append(self.name)
+        if self.name == ".env":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_is_file(self)
+
+    monkeypatch.setattr(Path, "is_file", is_file)
+
+    assert _core_for(tmp_path)._get_local_modules() == {"mod"}
+    assert ".env" not in statted
+
+
+def test__get_local_modules__skips_directory_that_cannot_be_stat_ed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An identifier-named directory whose stat fails is skipped, while valid modules are found."""
+    (tmp_path / "mod.py").write_text("")
+    (tmp_path / "some_package").mkdir()
+    (tmp_path / "some_package" / "foo.py").write_text("")
+
+    real_is_dir = Path.is_dir
+
+    def is_dir(self: Path) -> bool:
+        if self.name == "some_package":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_is_dir(self)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+
+    assert _core_for(tmp_path)._get_local_modules() == {"mod"}
+
+
+def test__get_local_modules__skips_directory_that_cannot_be_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An identifier-named directory that can be stat'ed but not read (glob raises) is skipped."""
+    (tmp_path / "mod.py").write_text("")
+    (tmp_path / "some_package").mkdir()
+    (tmp_path / "some_package" / "foo.py").write_text("")
+
+    real_glob = Path.glob
+
+    def glob(self: Path, pattern: str) -> Any:
+        if self.name == "some_package":
+            raise PermissionError(13, "Permission denied", str(self))
+        yield from real_glob(self, pattern)
+
+    monkeypatch.setattr(Path, "glob", glob)
+
+    assert _core_for(tmp_path)._get_local_modules() == {"mod"}
+
+
+def test__get_local_modules__with_unreadable_symlink_child(tmp_path: Path) -> None:
+    """Regression test for the reported crash: a symlink in the source root pointing into a
+    directory without read permission must not abort the scan."""
+    if sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0):
+        pytest.skip("requires a non-root POSIX user to make a directory unreadable")
+
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "mod.py").write_text("")
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    (locked / "secret").touch()
+    (source / ".env").symlink_to(locked / "secret")
+    locked.chmod(0o000)
+    try:
+        assert _core_for(source)._get_local_modules() == {"mod"}
+    finally:
+        locked.chmod(0o755)
 
 
 def test__get_stdlib_packages_with_stdlib_module_names() -> None:
